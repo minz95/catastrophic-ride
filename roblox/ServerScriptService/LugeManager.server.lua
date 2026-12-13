@@ -15,9 +15,9 @@
 -- push (LugeEvent "bump"): friends bump, nobody stops dead. Resets: the
 -- client asks (off the trough too long, pinned, R), the server also puts
 -- back a cart that is stuck or off the hill.
--- Open where the Junk GP is (the hub place, HubTest, or a harness session
--- with `luge`); elsewhere the hill stands and the booth says it opens with
--- the new Junk Town.
+-- Open where the Junk GP is (Shared/TownRides: the hub, a live one-place
+-- server, a harness session with `luge` or `gp`). One place: a round takes
+-- the riders (FARMING ends them).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,6 +29,8 @@ local LugeLayout = require(ReplicatedStorage.Shared.LugeLayout)
 local LugeCart = require(ReplicatedStorage.Shared.LugeCart)
 local LobbyLayout = require(ReplicatedStorage.Shared.LobbyLayout)
 local CarBump = require(ReplicatedStorage.Shared.CarBump)
+local TownRides = require(ReplicatedStorage.Shared.TownRides)
+local GameManager = require(ServerScriptService.GameManager)
 local RemoteEvents = require(ReplicatedStorage.RemoteEvents)
 
 local Modules = ServerScriptService.Modules
@@ -294,6 +296,13 @@ local function enter(player)
 		return deny(player, "closed", "The Alpine Luge opens with the new Junk Town. Soon!")
 	end
 	if _sessions[player.UserId] then return "denied: already" end
+	-- one-place server: rides start in the lobby, not in the last seconds
+	-- before a round (Shared/TownRides)
+	local endsAt = ReplicatedStorage:GetAttribute("PhaseEndsAt")
+	local left = endsAt and endsAt - workspace:GetServerTimeNow() or nil
+	if TownRides.canStart(GameManager.placeMode(), GameManager.getPhase(), left) ~= "ok" then
+		return deny(player, "round", "A round is starting! The luge is open again in the lobby.")
+	end
 	if player:GetAttribute("GpCar") then return deny(player, "racing", "Finish your Grand Prix first!") end
 	local rec = PlayerStore.get(player)
 	if not rec then return deny(player, "loading", "Still loading your garage, try again in a moment.") end
@@ -440,14 +449,20 @@ local function hookPrompt(hill)
 	end
 end
 
+-- A round takes everyone: whoever is still riding goes with it (one-place
+-- server; the lobby waited while everyone in town was riding)
+GameManager.onPhaseChanged(function(phase)
+	if phase ~= Constants.PHASES.FARMING then return end
+	for _, s in pairs(_sessions) do endSession(s, "round") end
+end)
+
 -- ── Boot ────────────────────────────────────────────────────────────────────
 
 local function isEnabled()
 	local t0 = os.clock()
 	while ReplicatedStorage:GetAttribute("PlaceMode") == nil and os.clock() - t0 < 10 do task.wait(0.1) end
-	if ReplicatedStorage:GetAttribute("PlaceMode") == "hub" then return true end
-	local ok, harness = pcall(function() return require(Modules.HarnessConfig).get() end)
-	return ok and type(harness) == "table" and ((harness.luge ~= nil and harness.luge ~= false) or (harness.gp ~= nil and harness.gp ~= false))
+	local okH, harness = pcall(function() return require(Modules.HarnessConfig).get() end)
+	return TownRides.open("luge", ReplicatedStorage:GetAttribute("PlaceMode"), okH and harness or nil)
 end
 
 task.spawn(function()

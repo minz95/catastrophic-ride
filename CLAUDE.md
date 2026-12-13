@@ -541,9 +541,15 @@ lune run tools/report.luau   # regenerates reports/{forest,ocean,sky}/ (track.sv
   (`StarterPlayerScripts/GpClient`, the car's network owner) and for the
   server's bots (`Modules/GpBots` with `Shared/GpDriver`). A rollover lets
   the movers go and physics tumbles the car; the client asks GpAction
-  "reset" (the server also resets stuck or flung cars). Open only in the
-  hub place (or harness `gp`); elsewhere the desk says it opens with the
-  new Junk Town. Physics check (2026-11-20, "simulated enough? flipping"):
+  "reset" (the server also resets stuck or flung cars). Open in the hub
+  and in a live one-place server (`Shared/TownRides`, 2026-12-14: "open
+  them, so people can play just in the town"; harness sessions only with
+  `gp`); the race place's desk says it is in Junk Town. One place: while
+  everyone in town rides (player attribute GpCar / LugeCart) the lobby
+  clock does not run (GameManager counts `TownRides.waiting`); once it
+  runs, riders hear WARN s before, no ride starts in the last ENTER_CUTOFF
+  s or outside LOBBY, and FARMING ends every ride (reason "round"). Spec
+  `town_rides`. Physics check (2026-11-20, "simulated enough? flipping"):
   GpDriver's speed plan is read by distance (`nodeS` / `nodeAt`: nodes are
   8-10 studs apart; read by index / STEP it was up to 48 studs off and the
   bots rolled at the same corner every lap) and slower on worn tyres; it
@@ -610,7 +616,7 @@ lune run tools/report.luau   # regenerates reports/{forest,ocean,sky}/ (track.sv
   two friends), layout PNG `lune run tools/luge_layout.luau && python3
   tools/luge_layout.py`; Studio `sim.py run luge-ride` (two riders, one
   catching the other) and `luge-wild` (careless, keyboards, off the trough).
-  Spec `luge`.
+  Open like the GP (`Shared/TownRides`). Spec `luge`.
   Ad footage: `sim.py run record-luge` (harness luge.film: `StarterPlayerScripts/
   Modules/LugeFilm` directs the camera; luge.crowd: `Modules/LugeCrowd`
   server-driven guests round the hill, luge.follow: one follows the rider
