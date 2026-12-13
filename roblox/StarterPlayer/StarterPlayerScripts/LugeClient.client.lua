@@ -573,3 +573,23 @@ local function autoStart()
 end
 LocalPlayer:GetAttributeChangedSignal("LugeAuto"):Connect(autoStart)
 autoStart()
+
+-- A round is about to take everyone (one-place server, Shared/TownRides):
+-- tell the rider WARN s before it
+task.spawn(function()
+	local TownRides = require(ReplicatedStorage.Shared.TownRides)
+	local warned = false
+	while true do
+		task.wait(0.5)
+		local endsAt = ReplicatedStorage:GetAttribute("PhaseEndsAt")
+		local left = ReplicatedStorage:GetAttribute("Phase") == "LOBBY" and endsAt and endsAt - workspace:GetServerTimeNow() or nil
+		if _s and left and left > 0 and left <= TownRides.WARN then
+			if not warned then
+				warned = true
+				LugeHud.banner("ROUND IN " .. math.ceil(left) .. " S", Color3.fromRGB(255, 220, 60), 3, "the next round takes everyone")
+			end
+		else
+			warned = false
+		end
+	end
+end)

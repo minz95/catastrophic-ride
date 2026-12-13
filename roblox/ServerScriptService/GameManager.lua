@@ -17,6 +17,7 @@ local HarnessConfig = require(ServerScriptService.Modules.HarnessConfig)
 local Telemetry     = require(ServerScriptService.Modules.Telemetry)
 local Weather       = require(ReplicatedStorage.Shared.Weather)
 local Places        = require(ReplicatedStorage.Shared.Places)
+local TownRides     = require(ReplicatedStorage.Shared.TownRides)
 
 local GameManager = {}
 
@@ -189,12 +190,14 @@ _startLobby = function()
 	-- Live: a lone player counts down LOBBY.MAX_WAIT (PhaseEndsAt, shown in
 	-- the lobby); when the MIN_TO_START-th player arrives the clock is set
 	-- to LOBBY.FILL_SECONDS once (longer than a lone player's wait: time to
-	-- load in and shop), then only shortens. Nobody here: no clock.
+	-- load in and shop), then only shortens. Nobody here, or everyone on the
+	-- GP or the luge (Shared/TownRides): no clock.
 	local L = Constants.LOBBY
 	local endsAt = nil
 	local filled = false
 	while true do
-		local n = #Players:GetPlayers()
+		-- riders on the GP / luge are not waiting: a town of riders starts no round
+		local n = TownRides.waiting(Players:GetPlayers())
 		local now = workspace:GetServerTimeNow()
 		if n == 0 then
 			endsAt, filled = nil, false
