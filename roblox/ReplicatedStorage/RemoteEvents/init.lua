@@ -49,6 +49,7 @@
 --   InviteSent          → client→server (count: number) -- friends picked in Roblox's invite prompt
 --   InviteReward        → server→client (friendName: string, coins: number) -- a friend you invited joined
 --   StarterItems        → server→client (list: { itemId, item, bonus }[], friendBonus: bool) -- FARMING: your starter junk (Shared/StarterItems)
+--   PlaceCharacter      → server→client (cf: CFrame) -- move your own character there (Modules/CharacterMove; a server-side move of a client-simulated character was undone)
 --   ChallengeUpdate     → server→client (view: table, paid: { key, text, coins }[]) -- a daily challenge done (Shared/DailyChallenge)
 --   GetChallenges       → () → DailyChallenge.view or nil   (RemoteFunction; ResultsUI)
 --   AchievementUpdate   → server→client ({ key, name, text, reward, category, ugc }) -- an achievement done (AchievementManager)
@@ -113,6 +114,7 @@ local EVENTS = {
 	"InviteReward",
 	"ChallengeUpdate",
 	"StarterItems",
+	"PlaceCharacter",
 	"RideShow",
 	"VoteRide",
 	"AchievementUpdate",

@@ -15,6 +15,7 @@ local Constants        = require(ReplicatedStorage.Shared.Constants)
 -- The map's parts tagged "FarmSpawn" (placed at Shared/FarmBounds.spawnPoints).
 
 local FarmBounds = require(ReplicatedStorage.Shared.FarmBounds)
+local CharacterMove = require(ServerScriptService.Modules.CharacterMove)
 
 -- Returns CFrame array of spawn points for the given biome.
 -- Filters CollectionService "FarmSpawn" tags to only those inside the active map model
@@ -129,7 +130,9 @@ local function _teleportToFarm(player, biome)
 
 	local points = _getFarmSpawnPoints(_activeBiome)
 	_spawnIndex = (_spawnIndex % #points) + 1
-	hrp.CFrame = points[_spawnIndex]
+	-- on the server and on the player's own client (Modules/CharacterMove:
+	-- a CFrame set here alone was undone by the client, which simulates it)
+	CharacterMove.to(player, points[_spawnIndex])
 end
 
 -- ─── Player added / character spawned ───────────────────────────────────────
