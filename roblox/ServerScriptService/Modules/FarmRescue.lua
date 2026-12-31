@@ -13,6 +13,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local FarmBounds = require(ReplicatedStorage.Shared.FarmBounds)
 local SessionManager = require(ServerScriptService.SessionManager)
 local Telemetry = require(ServerScriptService.Modules.Telemetry)
+local CharacterMove = require(ServerScriptService.Modules.CharacterMove)
 
 local FarmRescue = {}
 
@@ -39,18 +40,14 @@ end
 function FarmRescue.check(biome)
 	local n = 0
 	for _, actor in ipairs(SessionManager.actors()) do
-		local char, root = rootOf(actor)
+		local _, root = rootOf(actor)
 		if root then
 			local pos = root.Position
 			local reason = FarmBounds.offFarm(biome, pos)
 			if reason then
 				local spot = FarmRescue.spotFor(biome, pos)
-				pcall(function()
-					root.AssemblyLinearVelocity = Vector3.zero
-					root.AssemblyAngularVelocity = Vector3.zero
-				end)
-				local moved = pcall(function() char:PivotTo(CFrame.new(spot)) end)
-				if not moved or (root.Position - spot).Magnitude > 1 then root.CFrame = CFrame.new(spot) end
+				-- a player's own client moves it too (Modules/CharacterMove)
+				CharacterMove.to(actor, CFrame.new(spot))
 				n += 1
 				Telemetry.record("farm_rescue", {
 					userId = actor.UserId, bot = SessionManager.isBot(actor) or nil, reason = reason,

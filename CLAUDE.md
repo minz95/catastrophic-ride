@@ -842,6 +842,13 @@ lune run tools/report.luau   # regenerates reports/{forest,ocean,sky}/ (track.sv
   `MapVisibility`). Storms are dusk-dark with thick haze and heavier rain
   (a storm used to be a blue sky with lightning). OCEAN's raised flume is
   water on a blue trough (it was neon on white: glare).
+- Moving a player far (FARMING's move onto the farm, FarmRescue) goes through
+  `Modules/CharacterMove.to`: the server moves it and the player's client
+  moves its own character (`RemoteEvents.PlaceCharacter` →
+  `StarterPlayerScripts/PlaceCharacter`). A CFrame set only on the server was
+  undone by the client, which simulates its character (live 2026-12-31:
+  "dragged back in place"; Studio first-minute: 3 s into FARMING still on
+  Junk Town's spawn until FarmRescue). Spec `farm_teleport`.
 - The farm of each biome is `Shared/FarmBounds` (centre from the track's
   `farm`, wall-to-wall size, floor Y, item area, spawn markers): the map
   builders, `Maps/FarmKit` (invisible walls in FarmArea), FarmingManager
