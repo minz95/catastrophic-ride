@@ -1,5 +1,6 @@
 -- CharacterMove.lua
--- Moves a character somewhere far (FARMING's move onto the farm, FarmRescue).
+-- Moves a character somewhere far (FARMING's move onto the farm, FarmRescue,
+-- the plaza and its fall net, back from the GP / luge, onto a start pad).
 -- A player's character is simulated by that player's client: a CFrame set
 -- only on the server was undone by the client's next physics update, sent
 -- from where it still stood (Studio first-minute 2026-12-31: 3 s into

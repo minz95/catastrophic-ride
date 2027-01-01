@@ -30,6 +30,7 @@ local RemoteEvents = require(ReplicatedStorage.RemoteEvents)
 local CarBump = require(ReplicatedStorage.Shared.CarBump)
 local TownRides = require(ReplicatedStorage.Shared.TownRides)
 local GameManager = require(ServerScriptService.GameManager)
+local CharacterMove = require(ServerScriptService.Modules.CharacterMove)
 
 local Modules = ServerScriptService.Modules
 local GpCars = require(Modules.GpCars)
@@ -112,7 +113,7 @@ local function endSession(s, reason)
 		if root and player.Parent then
 			local spot = O + GpLayout.EXIT + V(math.random(-3, 3), 3 + (hum and hum.HipHeight or 2), math.random(-5, 5))
 			task.defer(function()
-				if char.Parent then char:PivotTo(CFrame.lookAt(spot, spot + V(1, 0, 0))) end
+				if char.Parent then CharacterMove.to(player, CFrame.lookAt(spot, spot + V(1, 0, 0))) end
 			end)
 		end
 	end

@@ -19,7 +19,14 @@ local LegendRides = require(ReplicatedStorage.Shared.LegendRides)
 local LobbyLayout = require(ReplicatedStorage.Shared.LobbyLayout)
 local GameManager = require(ServerScriptService.GameManager)
 local LobbyHub = require(ServerScriptService.Modules.Maps.LobbyHub)
+local CharacterMove = require(ServerScriptService.Modules.CharacterMove)
 
+-- Only Junk Town's spawn: any other SpawnLocation left in the place (a
+-- plain platform off the island) is switched off, or a first character
+-- loaded there and fell (Studio 2026-12-31).
+for _, d in ipairs(workspace:GetDescendants()) do
+	if d:IsA("SpawnLocation") and d.Name ~= "LobbySpawn" then d.Enabled = false end
+end
 local hub = LobbyHub.build(workspace)
 local spawnPad = hub:FindFirstChild("LobbySpawn")
 
@@ -42,9 +49,9 @@ local function toPlaza(player)
 	local a = _spread * 2.4
 	local r = 2 + (_spread % 5) * 1.6
 	local pos = LobbyLayout.SPAWN + Vector3.new(math.cos(a) * r, 4, math.sin(a) * r)
-	pcall(function()
-		character:PivotTo(CFrame.lookAt(pos, Vector3.new(LobbyLayout.ORIGIN.X, pos.Y, LobbyLayout.ORIGIN.Z)))
-	end)
+	-- the player's client moves it too: a server-only CFrame was undone by
+	-- the client and they kept falling (Studio 2026-12-31; Modules/CharacterMove)
+	CharacterMove.to(player, CFrame.lookAt(pos, Vector3.new(LobbyLayout.ORIGIN.X, pos.Y, LobbyLayout.ORIGIN.Z)))
 end
 
 local function phase()
@@ -99,11 +106,15 @@ task.spawn(function()
 				local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
 				local seated = hum and hum.SeatPart ~= nil
 				-- (a Junk Grand Prix driver is on the circuit, not lost: GpManager)
-				if root and not seated and not p:GetAttribute("GpCar") then
+				if root and not seated and not p:GetAttribute("GpCar") and not p:GetAttribute("LugeCart") then
 					local o = LobbyLayout.ORIGIN
 					local side = Vector3.new(root.Position.X - o.X, 0, root.Position.Z - o.Z).Magnitude
 					local out = side > LobbyLayout.RADIUS + 4 and not LobbyLayout.onStreet(root.Position)
-					if side < NEAR and (root.Position.Y < o.Y - FALL_BELOW or out) then
+					local fell = root.Position.Y < o.Y - FALL_BELOW
+					-- in LOBBY nobody belongs anywhere else: one falling far away (the
+					-- place's old spawn, through a hidden map) is caught too
+					local lobby = phase() == Constants.PHASES.LOBBY
+					if (side < NEAR and (fell or out)) or (lobby and fell) then
 						toPlaza(p)
 					end
 				end
@@ -126,7 +137,9 @@ local function updateBoard()
 	if p == Constants.PHASES.LOBBY then
 		local ends = ReplicatedStorage:GetAttribute("PhaseEndsAt")
 		local left = ends and math.ceil(ends - workspace:GetServerTimeNow()) or nil
-		LobbyHub.setBoard(hub, "? ? ?", left and left > 0 and string.format("starts in %d", left) or "starting soon", players)
+		-- one place: no clock until someone presses ▶ PLAY (Shared/LobbyStart)
+		local idle = _mode == "race" and "starting soon" or "press ▶ PLAY"
+		LobbyHub.setBoard(hub, "? ? ?", left and left > 0 and string.format("starts in %d", left) or idle, players)
 	else
 		local biome = GameManager.getBiome()
 		local label = ({ FARMING = "grabbing junk", CRAFTING = "building rides", RACING = "racing now!",

@@ -68,13 +68,14 @@ Constants.RACING_TIMEOUT = 240 -- failsafe; the slowest build with a novice driv
 -- ─── Player / Session ─────────────────────────────────────────────────────────
 Constants.MAX_PLAYERS    = 10
 Constants.SKIN_COUNT     = 10   -- must match ServerStorage/CharacterSkins count
-Constants.MIN_TO_START   = 2    -- with this many players the lobby counts down LOBBY.FILL_SECONDS
+Constants.MIN_TO_START   = 2    -- race place: with this many players the lobby counts down LOBBY.FILL_SECONDS
 Constants.SOLO_TEST_MODE = false -- true: start 5 s after the first player, print the balance audit (local testing only)
--- Live lobby: a lone player starts after MAX_WAIT s (bots fill the round;
--- 25 s of an empty lobby every round was a reason to leave); once
--- MIN_TO_START are in, the countdown is FILL_SECONDS (time for friends to
--- load in and to shop), set once when the second player arrives.
-Constants.LOBBY = { MAX_WAIT = 10, FILL_SECONDS = 15 }
+-- Live lobby (Shared/LobbyStart): no clock until someone presses ▶ PLAY;
+-- then FILL_SECONDS for the others, or ALL_READY once everyone in town
+-- pressed it (2027-01-01: the old 10 s lone wait left no time for Junk Town).
+-- The race place (two places) still starts by itself: a lone player after
+-- MAX_WAIT, MIN_TO_START players after FILL_SECONDS (set once).
+Constants.LOBBY = { ALL_READY = 5, FILL_SECONDS = 15, MAX_WAIT = 10 }
 
 -- Start pads in the hub place (Shared/Places, Shared/Departure,
 -- DepartureManager): whoever stands on a pad leaves together SECONDS after

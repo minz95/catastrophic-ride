@@ -1,7 +1,8 @@
 --!nocheck
--- The live lobby (no harness, not Studio): a lone player starts after
--- LOBBY.MAX_WAIT s, MIN_TO_START players after LOBBY.FILL_SECONDS, an empty
--- server waits; the countdown is PhaseEndsAt. RESULTS shows its end time too.
+-- The live lobby (no harness; a Studio Play too): Junk Town until someone
+-- presses ▶ PLAY (Shared/LobbyStart, player attribute WantsPlay), then
+-- LOBBY.FILL_SECONDS, or ALL_READY once everyone is ready; an empty server
+-- waits; the countdown is PhaseEndsAt. RESULTS shows its end time too.
 local R = require("../lib/runner")
 local Server = require("../lib/server")
 local roblox = require("@lune/roblox")
@@ -36,51 +37,72 @@ R.describe("live lobby", function()
 		R.expect(HarnessConfig.get()).toBe(nil)
 	end)
 
-	R.it("a lone player waits LOBBY.MAX_WAIT s with a visible countdown, then plays solo", function()
+	local function ready(p, on) p:SetAttribute("WantsPlay", on or nil) end
+
+	R.it("a lone player stays in Junk Town as long as they like: no clock until ▶ PLAY", function()
 		local srv, C, left = live(1)
+		local RS = srv.env.game:GetService("ReplicatedStorage")
+		srv.advance(120)
 		R.expect(srv.GameManager.getPhase()).toBe("LOBBY")
-		R.expect(left()).toBeNear(C.LOBBY.MAX_WAIT - 3, 2)   -- 3 s of boot already passed
-		srv.advance(C.LOBBY.MAX_WAIT)
+		R.expect(RS:GetAttribute("PhaseEndsAt")).toBe(nil)
+		ready(srv.players[1], true)
+		srv.advance(0.5)
+		R.expect(left()).toBeNear(C.LOBBY.ALL_READY, 1)   -- everyone (one) is ready
+		srv.advance(C.LOBBY.ALL_READY + 0.5)
 		R.expect(srv.GameManager.getPhase()).toBe("FARMING")
 	end)
 
-	R.it("once a second player arrives, the countdown drops to LOBBY.FILL_SECONDS", function()
+	R.it("one of two ready: FILL_SECONDS for the other; both ready: ALL_READY", function()
+		local srv, C, left = live(2)
+		ready(srv.players[1], true)
+		srv.advance(0.5)
+		R.expect(left()).toBeNear(C.LOBBY.FILL_SECONDS, 1)
+		srv.advance(3)
+		ready(srv.players[2], true)
+		srv.advance(0.5)
+		R.expect(left()).toBeNear(C.LOBBY.ALL_READY, 1)
+		srv.advance(C.LOBBY.ALL_READY + 0.5)
+		R.expect(srv.GameManager.getPhase()).toBe("FARMING")
+	end)
+
+	R.it("taking ▶ PLAY back stops the clock; a friend joining never restarts a shorter clock", function()
 		local srv, C, left = live(1)
-		srv.advance(2)
-		srv.mock.addPlayer("Friend", 2002, Vector3.new(0, 3, 0))
+		local RS = srv.env.game:GetService("ReplicatedStorage")
+		ready(srv.players[1], true)
 		srv.advance(1)
-		R.expect(left() <= C.LOBBY.FILL_SECONDS).toBe(true)
-		srv.advance(C.LOBBY.FILL_SECONDS)
+		ready(srv.players[1], false)
+		srv.advance(1)
+		R.expect(RS:GetAttribute("PhaseEndsAt")).toBe(nil)
+		srv.advance(30)
+		R.expect(srv.GameManager.getPhase()).toBe("LOBBY")
+		ready(srv.players[1], true)
+		srv.advance(1)
+		srv.mock.addPlayer("Friend", 2002, Vector3.new(0, 3, 0))   -- not ready: the clock stays short
+		srv.advance(0.5)
+		R.expect(left() <= C.LOBBY.ALL_READY).toBe(true)
+		srv.advance(C.LOBBY.ALL_READY)
 		R.expect(srv.GameManager.getPhase()).toBe("FARMING")
 	end)
 
-	R.it("two or more players get LOBBY.FILL_SECONDS (>= 15 s) to load in and shop", function()
+	R.it("the lobby rule's numbers: FILL_SECONDS >= 15 for friends, ALL_READY short", function()
 		local _, C = live(0)
 		R.expect(C.LOBBY.FILL_SECONDS >= 15).toBe(true)
+		R.expect(C.LOBBY.ALL_READY <= 5).toBe(true)
 	end)
 
-	R.it("a lone player starts within 10 s (bots fill the round; no long empty lobby)", function()
-		local _, C = live(0)
-		R.expect(C.LOBBY.MAX_WAIT <= 10).toBe(true)
-	end)
-
-	R.it("a friend arriving near the end of a lone player's wait still gets LOBBY.FILL_SECONDS", function()
-		local srv, C, left = live(1)
-		srv.advance(C.LOBBY.MAX_WAIT - 4)
-		srv.mock.addPlayer("Friend", 2002, Vector3.new(0, 3, 0))
+	R.it("an empty server does not start a round; ready flags are cleared at the next lobby", function()
+		local srv, C = live(0)
+		srv.advance(60)
+		R.expect(srv.GameManager.getPhase()).toBe("LOBBY")
+		local p = srv.mock.addPlayer("First", 3003, Vector3.new(0, 3, 0))
 		srv.advance(1)
 		R.expect(srv.GameManager.getPhase()).toBe("LOBBY")
-		R.expect(left()).toBeNear(C.LOBBY.FILL_SECONDS - 1, 1.5)
-		srv.advance(C.LOBBY.FILL_SECONDS)
+		ready(p, true)
+		srv.advance(C.LOBBY.ALL_READY + 1)
 		R.expect(srv.GameManager.getPhase()).toBe("FARMING")
-	end)
-
-	R.it("an empty server does not start a round", function()
-		local srv, C = live(0)
-		srv.advance(C.LOBBY.MAX_WAIT * 3)
+		local t = 0
+		while srv.GameManager.getPhase() ~= "LOBBY" and t < 600 do srv.advance(1) t += 1 end
 		R.expect(srv.GameManager.getPhase()).toBe("LOBBY")
-		srv.mock.addPlayer("First", 3003, Vector3.new(0, 3, 0))
-		srv.advance(C.LOBBY.MAX_WAIT + 2)
-		R.expect(srv.GameManager.getPhase()).toBe("FARMING")
+		R.expect(p:GetAttribute("WantsPlay")).toBe(nil)
 	end)
 end)

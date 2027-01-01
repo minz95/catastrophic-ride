@@ -26,12 +26,13 @@ local RemoteEvents = require(ReplicatedStorage.RemoteEvents)
 local PhaseClock   = require(ReplicatedStorage.Shared.PhaseClock)
 local Constants    = require(ReplicatedStorage.Shared.Constants)
 local Departure    = require(ReplicatedStorage.Shared.Departure)
+local LobbyStart   = require(ReplicatedStorage.Shared.LobbyStart)
 local Notice       = require(ReplicatedStorage.Shared.Notice)
 local LocalPlayer  = Players.LocalPlayer
 
 local WHITE  = Color3.new(1, 1, 1)
 local INK    = Color3.fromRGB(24, 20, 48)
-local HINT   = "Explore Junk Town: 🏆 hall of fame · 🚗 Legend Rides · 🛒 shop · talk to the locals"
+local HINT   = "▶ PLAY when ready · 🏆 hall of fame · 🚗 Legend Rides · 🛒 shop · talk to the locals"
 local HUB_HINT = "🏁 Step on a pad to race · 🏆 hall of fame · 🚗 Legend Rides · 🛒 shop · talk to the locals"
 local BIOMES = {
 	{ key = "FOREST", text = "🌲 FOREST", color = Color3.fromRGB(70, 170, 70) },
@@ -131,7 +132,9 @@ local function placeMode()
 	return ReplicatedStorage:GetAttribute("PlaceMode") or "single"
 end
 
--- ── Travel (two places): ▶ PLAY in the hub, ← JUNK TOWN in the race place ───
+-- ── ▶ PLAY: in a one-place game "ready" (Shared/LobbyStart: the round starts
+-- once someone is ready), in the hub onto the race pad; ← JUNK TOWN in the
+-- race place ──────────────────────────────────────────────────────────────
 local travelBtn = Instance.new("TextButton")
 travelBtn.Name             = "Travel"
 travelBtn.AnchorPoint      = Vector2.new(0.5, 0)
@@ -147,7 +150,7 @@ corner(travelBtn, 12)
 stroke(travelBtn, 3, WHITE)
 local _going = nil   -- text while a teleport loads
 travelBtn.Activated:Connect(function()
-	local action = placeMode() == "hub" and "play" or "hub"
+	local action = placeMode() == "race" and "hub" or "play"
 	local ok, res = pcall(function() return RemoteEvents.PlaceAction:InvokeServer(action) end)
 	if ok and res == "ok" and action == "hub" then _going = "OFF TO JUNK TOWN…" end
 end)
@@ -270,10 +273,14 @@ local function layout()
 	listFrame.Size = UDim2.new(0, listW, 0, clamp(h * 0.4, 150, 300))
 	listFrame.Position = UDim2.new(1, -12, 0, top)
 	local mode = placeMode()
-	travelBtn.Visible = mode == "hub" or mode == "race"
+	travelBtn.Visible = true
 	biomePill.Visible = mode ~= "hub"
 	hint.Text = mode == "hub" and HUB_HINT or HINT
-	if mode == "hub" then
+	if mode == "single" then
+		travelBtn.AnchorPoint = Vector2.new(0.5, 0)
+		travelBtn.Size = UDim2.new(0, math.min(w * 0.3, 220), 0, clamp(h * 0.07, 34, 52))
+		travelBtn.Position = UDim2.new(0.5, 0, 0, top + countH + 6 + pillH + 8)
+	elseif mode == "hub" then
 		travelBtn.Text = "▶ PLAY"
 		travelBtn.BackgroundColor3 = Color3.fromRGB(70, 200, 100)
 		travelBtn.AnchorPoint = Vector2.new(0.5, 0)
@@ -318,12 +325,22 @@ RunService.Heartbeat:Connect(function()
 		end
 		return
 	end
+	-- one place: ▶ PLAY shows whether you are ready
+	local single = placeMode() == "single"
+	if single then
+		local ready = LocalPlayer:GetAttribute(LobbyStart.ATTRIBUTE) == true
+		travelBtn.Text = ready and "✅ READY" or "▶ PLAY"
+		travelBtn.BackgroundColor3 = ready and Color3.fromRGB(90, 120, 95) or Color3.fromRGB(70, 200, 100)
+	end
+	-- one place: the next track rolls only once the round is coming
+	biomePill.Visible = not single or (left ~= nil and left > 0) or _drawn ~= nil
 	if left and left > 0 then
 		_longest = math.max(_longest or 0, left)
 		statusLabel.Text = string.format("RACE STARTS IN %d", math.ceil(left))
 		countFill.Size = UDim2.fromScale(1 - left / math.max(_longest, 1), 1)
 	else
-		statusLabel.Text = "GET READY!"
+		_longest = nil
+		statusLabel.Text = single and "PRESS ▶ PLAY TO RACE" or "GET READY!"
 		countFill.Size = UDim2.fromScale(0, 1)
 	end
 	if not _drawn and os.clock() - _rollAt >= ROULETTE_STEP then

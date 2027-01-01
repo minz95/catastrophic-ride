@@ -458,8 +458,11 @@ R.describe("Junk Town in a server", function()
 		local srv, _, hub = boot({ live = true, players = 1 })
 		srv.advance(3)
 		R.expect(srv.GameManager.getPhase()).toBe("LOBBY")
-		local count = hub:FindFirstChild("Screen"):FindFirstChild("Count", true).Text
-		R.expect(count:find("starts in", 1, true) ~= nil).toBe(true, count)
+		local function count() return hub:FindFirstChild("Screen"):FindFirstChild("Count", true).Text end
+		R.expect(count():find("PLAY", 1, true) ~= nil).toBe(true, count())   -- no clock until someone is ready
+		srv.players[1]:SetAttribute("WantsPlay", true)
+		srv.advance(1)
+		R.expect(count():find("starts in", 1, true) ~= nil).toBe(true, count())
 	end)
 end)
 

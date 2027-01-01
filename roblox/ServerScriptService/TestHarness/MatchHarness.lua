@@ -286,6 +286,52 @@ function MatchHarness.start(args, endTest)
 		end)
 	end
 
+	-- the first seconds of a join (Studio 2027-01-01: "standing on a plain
+	-- platform, then falling"): where each character is, what is under it and
+	-- how much of Junk Town exists, every 0.25 s for spawnWatch seconds
+	if args.spawnWatch then
+		local t0 = os.clock()
+		local function watch(player)
+			task.spawn(function()
+				local samples = {}
+				local lastChar = nil
+				local params = RaycastParams.new()
+				params.FilterType = Enum.RaycastFilterType.Exclude
+				while os.clock() - t0 < args.spawnWatch and player.Parent do
+					local char = player.Character
+					local root = char and char:FindFirstChild("HumanoidRootPart")
+					local hub = workspace:FindFirstChild("LobbyHub")
+					local s = { t = math.floor((os.clock() - t0) * 100) / 100, phase = GameManager.getPhase(),
+						hubParts = hub and #hub:GetDescendants() or 0 }
+					if char ~= lastChar then s.newChar = true; lastChar = char end
+					if root then
+						local p = root.Position
+						s.x, s.y, s.z = math.floor(p.X), math.floor(p.Y * 10) / 10, math.floor(p.Z)
+						s.vy = math.floor(root.AssemblyLinearVelocity.Y)
+						params.FilterDescendantsInstances = { char }
+						local hit = workspace:Raycast(p, Vector3.new(0, -80, 0), params)
+						s.under = hit and (hit.Instance:GetFullName() .. " @" .. math.floor(hit.Position.Y)) or "nothing"
+						local ok, owner = pcall(function() return root:GetNetworkOwner() end)
+						s.owner = ok and (owner and owner.Name or "server") or "?"
+					end
+					table.insert(samples, s)
+					task.wait(0.25)
+				end
+				local spawns = {}
+				for _, d in ipairs(workspace:GetDescendants()) do
+					if d:IsA("SpawnLocation") then
+						table.insert(spawns, { name = d:GetFullName(), enabled = d.Enabled, y = math.floor(d.Position.Y) })
+					end
+				end
+				Telemetry.record("spawn_watch", { userId = player.UserId, samples = samples, spawns = spawns,
+					respawnLocation = player.RespawnLocation and player.RespawnLocation:GetFullName() or "none" })
+			end)
+		end
+		Players.PlayerAdded:Connect(watch)
+		for _, p in ipairs(Players:GetPlayers()) do watch(p) end
+		task.delay(args.spawnWatch + 1, function() finish("spawn watch") end)
+	end
+
 	-- the Alpine Luge ridden on autopilot (TestHarness/LugeTest)
 	if args.luge then
 		task.spawn(function()

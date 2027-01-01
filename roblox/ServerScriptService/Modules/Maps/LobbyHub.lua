@@ -1036,11 +1036,16 @@ function LobbyHub.build(parent)
 	if old then old:Destroy() end
 	local m = Instance.new("Model")
 	m.Name = LobbyHub.NAME
+	-- in the world from the start, ground and spawn first: a player who joins
+	-- while the rest (store models) is still being built lands on the plaza,
+	-- not on the place's old spawn (Studio 2026-12-31: "on a plain platform,
+	-- then falling")
+	m.Parent = parent
 	ground(m)
+	spawnPad(m)
 	fence(m)
 	fenceModels(m)
 	arch(m)
-	spawnPad(m)
 	fountain(m)
 	board(m)
 	stage(m)
@@ -1065,7 +1070,6 @@ function LobbyHub.build(parent)
 		f.Name = p
 		f.Parent = m
 	end
-	m.Parent = parent
 	return m
 end
 

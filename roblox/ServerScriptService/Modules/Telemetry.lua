@@ -54,6 +54,7 @@
 --   gp_reset         GpManager              { userId, reason = flip | pinned | stuck | off_grounds }
 --   gp_done          GpManager              { userId, best, rank, pits, resets }
 --   gp_end           GpManager              { userId, reason, laps, best }
+--   lobby_ready      DepartureManager       { userId, ready }  (▶ PLAY in a one-place lobby)
 --   ability_probe    Modules/EffectFx       { userId, effect, from, y0, yMax, yMin, v0, vMax, vMin,
 --                                            maxSpeed0, maxSpeedMid, turn0, turnMid, lift0, window }  (detailed only)
 
