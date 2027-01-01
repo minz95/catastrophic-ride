@@ -673,7 +673,7 @@ lune run tools/report.luau   # regenerates reports/{forest,ocean,sky}/ (track.sv
   the phase clock and closes itself when a round starts, for the race and
   once `Constants.SHOP.CRAFT_CLOSE_AT` s before the car is built
   (`Shared/ShopTiming`; the draft is kept either way). Studio: `sim.py run
-  shop-ui`. Live lobby: `Constants.LOBBY` (15 s once two players are in).
+  shop-ui`. Live lobby: `Constants.LOBBY` (▶ PLAY, `Shared/LobbyStart`).
   Shop cards show each vehicle look on a real car / boat / plane
   (`Modules/ShopPreview`, built at boot into `ReplicatedStorage.ShopPreviews`,
   turned in ViewportFrames; trails as a ribbon). Without Studio: `lune run
@@ -729,8 +729,15 @@ lune run tools/report.luau   # regenerates reports/{forest,ocean,sky}/ (track.sv
   one frame. Every pickup
   shows a face-down "???" card that turns over to the ability
   (ItemGuideUI). The results screen's invite reads "MY RIDE VS YOURS?".
-  A lone player's lobby is `LOBBY.MAX_WAIT` (10 s); a second player sets
-  it to FILL_SECONDS once. Spec `starter_items`.
+  Spec `starter_items`.
+  A one-place round starts only when someone presses ▶ PLAY (2027-01-01,
+  "let me enjoy Junk Town": a lone player used to be sent to the farm after
+  10 s, in Studio after 5 s): `Shared/LobbyStart`, LobbyUI → PlaceAction
+  "play" toggles the player attribute WantsPlay; nobody ready, no clock;
+  some ready, `LOBBY.FILL_SECONDS`; everyone in town ready, `ALL_READY`
+  (riders on the GP / luge not counted; cleared at each LOBBY; a Studio
+  Play too, harness sessions keep `lobbyDelay`). The race place (two places)
+  still starts by itself (`MAX_WAIT`, FILL_SECONDS once). Spec `lobby`.
 - Rare loot (playtest 2026-11-12): picking up or stealing a Rare / Epic
   marks its holder for everyone (`StarterPlayerScripts/RareMark`: icon +
   arrow over the head, a short glow; `Constants.RARE_MARK`), the server
@@ -848,7 +855,16 @@ lune run tools/report.luau   # regenerates reports/{forest,ocean,sky}/ (track.sv
   `StarterPlayerScripts/PlaceCharacter`). A CFrame set only on the server was
   undone by the client, which simulates its character (live 2026-12-31:
   "dragged back in place"; Studio first-minute: 3 s into FARMING still on
-  Junk Town's spawn until FarmRescue). Spec `farm_teleport`.
+  Junk Town's spawn until FarmRescue). Spec `farm_teleport`. The same for
+  LobbyManager's plaza move and fall net, GP / luge exits and Departure's
+  PLAY pad: in Studio a character that loaded at the place's old spawn kept
+  falling while the server "moved" it. In LOBBY the net catches a fall
+  anywhere, not only near the island. Spec `lobby_teleport`.
+  Nobody gets a character before the town's spawn stands: the Rojo project
+  turns `Players.CharacterAutoLoads` off and `CharacterGate` turns it on once
+  `LobbyHub.LobbySpawn` exists (a published place boots for seconds; the
+  first player loaded before the town and fell, Studio 2027-01-01). Studio
+  `sim.py run spawn-watch` samples each join's first 30 s.
 - The farm of each biome is `Shared/FarmBounds` (centre from the track's
   `farm`, wall-to-wall size, floor Y, item area, spawn markers): the map
   builders, `Maps/FarmKit` (invisible walls in FarmArea), FarmingManager

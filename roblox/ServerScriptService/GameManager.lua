@@ -18,6 +18,7 @@ local Telemetry     = require(ServerScriptService.Modules.Telemetry)
 local Weather       = require(ReplicatedStorage.Shared.Weather)
 local Places        = require(ReplicatedStorage.Shared.Places)
 local TownRides     = require(ReplicatedStorage.Shared.TownRides)
+local LobbyStart    = require(ReplicatedStorage.Shared.LobbyStart)
 
 local GameManager = {}
 
@@ -177,42 +178,57 @@ _startLobby = function()
 		return
 	end
 
-	if Constants.SOLO_TEST_MODE or RunService:IsStudio() then
-		-- In test mode: start immediately once at least 1 player is in.
-		-- Wait 5s (up from 2s) so the client's character has time to load and
-		-- StarterGui scripts can connect their PhaseChanged listeners before we fire.
+	-- nobody is ready yet this round
+	for _, p in ipairs(Players:GetPlayers()) do p:SetAttribute(LobbyStart.ATTRIBUTE, nil) end
+
+	if Constants.SOLO_TEST_MODE then
+		-- local testing: start 5 s after the first player
 		repeat task.wait(0.5) until #Players:GetPlayers() >= 1
 		task.wait(5)
 		_startFarming()
 		return
 	end
 
-	-- Live: a lone player counts down LOBBY.MAX_WAIT (PhaseEndsAt, shown in
-	-- the lobby); when the MIN_TO_START-th player arrives the clock is set
-	-- to LOBBY.FILL_SECONDS once (longer than a lone player's wait: time to
-	-- load in and shop), then only shortens. Nobody here, or everyone on the
-	-- GP or the luge (Shared/TownRides): no clock.
+	-- Live and a Studio Play: Junk Town until someone presses ▶ PLAY
+	-- (Shared/LobbyStart; riders on the GP / luge are not counted). The
+	-- clock (PhaseEndsAt, shown in the lobby) only shortens; with nobody
+	-- ready it goes away.
+	-- The race place (Shared/Places) is different: whoever is here came to
+	-- race (a pad in the hub): a lone player starts after LOBBY.MAX_WAIT,
+	-- the MIN_TO_START-th arrival sets FILL_SECONDS once.
 	local L = Constants.LOBBY
 	local endsAt = nil
 	local filled = false
 	while true do
-		-- riders on the GP / luge are not waiting: a town of riders starts no round
-		local n = TownRides.waiting(Players:GetPlayers())
 		local now = workspace:GetServerTimeNow()
-		if n == 0 then
-			endsAt, filled = nil, false
-			ReplicatedStorage:SetAttribute("PhaseEndsAt", nil)
-		else
+		local target
+		if _mode == "race" then
+			local n = TownRides.waiting(Players:GetPlayers())
 			local group = n >= Constants.MIN_TO_START
-			local target = now + (group and L.FILL_SECONDS or L.MAX_WAIT)
-			if not endsAt or target < endsAt or (group and not filled) then
-				filled = filled or group
+			if n > 0 then
+				target = now + (group and L.FILL_SECONDS or L.MAX_WAIT)
+				if group and not filled then
+					filled, endsAt = true, nil   -- set once, even if longer
+				end
+			else
+				filled = false
+			end
+		else
+			target = LobbyStart.target(Players:GetPlayers(), now)
+		end
+		if not target then
+			if endsAt then
+				endsAt = nil
+				ReplicatedStorage:SetAttribute("PhaseEndsAt", nil)
+			end
+		else
+			if not endsAt or target < endsAt then
 				endsAt = target
 				ReplicatedStorage:SetAttribute("PhaseEndsAt", endsAt)
 			end
 			if now >= endsAt then break end
 		end
-		task.wait(0.5)
+		task.wait(0.25)
 	end
 	_startFarming()
 end

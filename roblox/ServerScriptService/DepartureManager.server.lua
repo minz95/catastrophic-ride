@@ -4,8 +4,9 @@
 -- who stands on each, the pad's status line, the player attributes
 -- DepartPad / DepartAt (LobbyUI's "leaving in"), and the groups that leave
 -- (Modules/PlaceTeleport, telemetry "depart"). PlaceAction: "play" puts you
--- on the race pad (the hub's ▶ PLAY), "hub" sends you back from the race
--- place (LobbyUI's ← JUNK TOWN).
+-- on the race pad (the hub's ▶ PLAY; in a one-place game it toggles ready,
+-- Shared/LobbyStart), "hub" sends you back from the race place (LobbyUI's
+-- ← JUNK TOWN).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,9 +14,11 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local Departure = require(ReplicatedStorage.Shared.Departure)
+local LobbyStart = require(ReplicatedStorage.Shared.LobbyStart)
 local Places = require(ReplicatedStorage.Shared.Places)
 local RemoteEvents = require(ReplicatedStorage.RemoteEvents)
 local GameManager = require(ServerScriptService.GameManager)
+local CharacterMove = require(ServerScriptService.Modules.CharacterMove)
 local PlaceTeleport = require(ServerScriptService.Modules.PlaceTeleport)
 local Telemetry = require(ServerScriptService.Modules.Telemetry)
 
@@ -154,7 +157,7 @@ local function toRacePad(player)
 	local a = _spread * 2.1
 	local r = (_spread % 3) * 1.4
 	local pos = pad.Position + Vector3.new(math.cos(a) * r, 3.5, math.sin(a) * r)
-	pcall(function() character:PivotTo(CFrame.new(pos)) end)
+	CharacterMove.to(player, CFrame.new(pos))
 	return "ok"
 end
 
@@ -164,6 +167,14 @@ RemoteEvents.PlaceAction.OnServerInvoke = function(player, action)
 	_last[player.UserId] = now
 	local mode = GameManager.placeMode()
 	if action == "play" then
+		if mode == "single" then
+			-- one place: ▶ PLAY toggles "ready" (Shared/LobbyStart, GameManager)
+			if GameManager.getPhase() ~= Constants.PHASES.LOBBY then return "denied: not now" end
+			local on = not player:GetAttribute(LobbyStart.ATTRIBUTE)
+			player:SetAttribute(LobbyStart.ATTRIBUTE, on or nil)
+			Telemetry.record("lobby_ready", { userId = player.UserId, ready = on })
+			return on and "ready" or "unready"
+		end
 		if mode ~= "hub" then return "denied: not here" end
 		return toRacePad(player)
 	elseif action == "hub" then
